@@ -1,0 +1,6 @@
+{
+  "name": "BEAST MODE",
+  "description": "High-intensity Android fitness app with real-time AI camera exercise tracking, GPS running, XP leaderboards, AI coaching, alarms, music, and an admin control center.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

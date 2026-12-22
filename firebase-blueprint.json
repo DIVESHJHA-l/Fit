@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated athlete profile and progression state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "level": { "type": "string" },
+        "totalXp": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "weeklyWorkouts": { "type": "integer" },
+        "totalWorkouts": { "type": "integer" },
+        "totalRuns": { "type": "integer" },
+        "totalRunDistanceM": { "type": "number" },
+        "publicProfile": { "type": "boolean" },
+        "promoNotifsEnabled": { "type": "boolean" },
+        "alarmEnabled": { "type": "boolean" },
+        "suspended": { "type": "boolean" },
+        "lastWorkoutAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "level", "totalXp", "streakDays", "publicProfile", "promoNotifsEnabled", "suspended", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Protected server-provisioned administrator role record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role"]
+    },
+    "Exercise": {
+      "title": "Exercise",
+      "description": "Configurable workout exercise definition with AI detector key.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "detectorKey": { "type": "string" },
+        "instructions": { "type": "string" },
+        "cameraPositionTip": { "type": "string" },
+        "demoVideoUrl": { "type": "string" },
+        "targetMuscles": { "type": "string" },
+        "xpPerRep": { "type": "integer" },
+        "baseXp": { "type": "integer" },
+        "aiSupported": { "type": "boolean" },
+        "timeBased": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "difficulty", "detectorKey", "instructions", "xpPerRep", "baseXp", "aiSupported", "timeBased", "active", "createdAt", "updatedAt"]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "Completed AI camera or manually corrected workout session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "exerciseId": { "type": "string" },
+        "exerciseName": { "type": "string" },
+        "reps": { "type": "integer" },
+        "rejectedReps": { "type": "integer" },
+        "durationSec": { "type": "integer" },
+        "avgConfidence": { "type": "number" },
+        "calories": { "type": "number" },
+        "xpEarned": { "type": "integer" },
+        "manuallyCorrected": { "type": "boolean" },
+        "correctionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "exerciseId", "exerciseName", "reps", "rejectedReps", "durationSec", "avgConfidence", "calories", "xpEarned", "manuallyCorrected", "createdAt"]
+    },
+    "ExerciseRecord": {
+      "title": "ExerciseRecord",
+      "description": "Personal record for a specific exercise per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "exerciseId": { "type": "string" },
+        "exerciseName": { "type": "string" },
+        "bestReps": { "type": "integer" },
+        "bestDurationSec": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "exerciseId", "exerciseName", "bestReps", "bestDurationSec", "updatedAt"]
+    },
+    "RunningSession": {
+      "title": "RunningSession",
+      "description": "GPS tracked running session with filtered route points.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "distanceMeters": { "type": "number" },
+        "durationSec": { "type": "integer" },
+        "avgPaceSecPerKm": { "type": "number" },
+        "maxSpeedMps": { "type": "number" },
+        "calories": { "type": "number" },
+        "xpEarned": { "type": "integer" },
+        "routeEncoded": { "type": "string" },
+        "pointCount": { "type": "integer" },
+        "filteredJumps": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "distanceMeters", "durationSec", "avgPaceSecPerKm", "maxSpeedMps", "calories", "xpEarned", "routeEncoded", "pointCount", "filteredJumps", "createdAt"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Unlocked achievement badge for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "badgeKey": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "xpBonus": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "badgeKey", "title", "description", "xpBonus", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public ranking summary containing no email or private PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "level": { "type": "string" },
+        "totalXp": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "monthlyXp": { "type": "integer" },
+        "dailyXp": { "type": "integer" },
+        "totalRunDistanceM": { "type": "number" },
+        "totalWorkouts": { "type": "integer" },
+        "publicProfile": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "level", "totalXp", "weeklyXp", "monthlyXp", "dailyXp", "totalRunDistanceM", "totalWorkouts", "publicProfile", "updatedAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Daily mission or weekly challenge created by Admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "type": { "type": "string" },
+        "metric": { "type": "string" },
+        "targetValue": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "type", "metric", "targetValue", "xpReward", "active", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "System, reminder, reward, or admin broadcast notification.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "title", "body", "category", "read", "createdAt"]
+    },
+    "MusicTrack": {
+      "title": "MusicTrack",
+      "description": "Admin-managed authorized workout music track.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "artist": { "type": "string" },
+        "playlist": { "type": "string" },
+        "bpm": { "type": "integer" },
+        "durationSec": { "type": "integer" },
+        "streamUrl": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "artist", "playlist", "bpm", "durationSec", "active", "createdAt"]
+    },
+    "ProgressPhoto": {
+      "title": "ProgressPhoto",
+      "description": "Private user progress photo metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localUri": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "localUri", "monthKey", "dateLabel", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global application settings controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "motivationalQuote": { "type": "string" },
+        "announcement": { "type": "string" },
+        "maintenanceMode": { "type": "boolean" },
+        "xpMultiplier": { "type": "number" },
+        "dailyBonusXp": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["motivationalQuote", "maintenanceMode", "xpMultiplier", "dailyBonusXp", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "UserProfile" }, "description": "Private user profile documents" },
+    "/admin_roles/{userId}": { "schema": { "$ref": "AdminRole" }, "description": "Protected admin role lookup table" },
+    "/exercises/{exerciseId}": { "schema": { "$ref": "Exercise" }, "description": "Supported AI & strength exercise catalog" },
+    "/workout_sessions/{sessionId}": { "schema": { "$ref": "WorkoutSession" }, "description": "Completed workout sessions" },
+    "/exercise_records/{recordId}": { "schema": { "$ref": "ExerciseRecord" }, "description": "Per-user personal exercise records" },
+    "/running_sessions/{runId}": { "schema": { "$ref": "RunningSession" }, "description": "Completed GPS running sessions" },
+    "/achievements/{achievementId}": { "schema": { "$ref": "Achievement" }, "description": "User unlocked badges" },
+    "/leaderboard/{userId}": { "schema": { "$ref": "LeaderboardEntry" }, "description": "Public leaderboard projection" },
+    "/challenges/{challengeId}": { "schema": { "$ref": "Challenge" }, "description": "Daily missions and weekly challenges" },
+    "/notifications/{notifId}": { "schema": { "$ref": "NotificationItem" }, "description": "User and broadcast notifications" },
+    "/music/{trackId}": { "schema": { "$ref": "MusicTrack" }, "description": "Authorized workout audio tracks" },
+    "/progress_photos/{photoId}": { "schema": { "$ref": "ProgressPhoto" }, "description": "Strictly private progress photo records" },
+    "/app_settings/{settingId}": { "schema": { "$ref": "AppSettings" }, "description": "Global runtime app config" }
+  }
+}

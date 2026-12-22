@@ -1,0 +1,417 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admin_roles/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'djha9742@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDetectorKey(key) {
+      return key in [
+        'push_ups', 'pull_ups', 'squats', 'sit_ups',
+        'jumping_jacks', 'lunges', 'plank', 'burpees',
+        'mountain_climbers', 'high_knees', 'crunches', 'shoulder_press',
+        'custom_manual'
+      ];
+    }
+
+    function isValidLevel(level) {
+      return level in ['Rookie', 'Beginner', 'Warrior', 'Athlete', 'Beast', 'Elite Beast', 'Legend'];
+    }
+
+    // 3. Entity validators
+    function isValidUserProfile(data, uid) {
+      return data.userId == uid &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        isValidLevel(data.level) &&
+        data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        (!('longestStreak' in data) || (data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000)) &&
+        (!('weeklyWorkouts' in data) || (data.weeklyWorkouts is int && data.weeklyWorkouts >= 0 && data.weeklyWorkouts <= 500)) &&
+        (!('totalWorkouts' in data) || (data.totalWorkouts is int && data.totalWorkouts >= 0 && data.totalWorkouts <= 100000)) &&
+        (!('totalRuns' in data) || (data.totalRuns is int && data.totalRuns >= 0 && data.totalRuns <= 100000)) &&
+        (!('totalRunDistanceM' in data) || (data.totalRunDistanceM is number && data.totalRunDistanceM >= 0 && data.totalRunDistanceM <= 100000000)) &&
+        data.publicProfile is bool &&
+        data.promoNotifsEnabled is bool &&
+        (!('alarmEnabled' in data) || data.alarmEnabled is bool) &&
+        data.suspended is bool &&
+        (!('lastWorkoutAt' in data) || isValidTimestamp(data.lastWorkoutAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExercise(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+        data.difficulty in ['Beginner', 'Intermediate', 'Advanced'] &&
+        data.detectorKey is string && isValidDetectorKey(data.detectorKey) &&
+        data.instructions is string && data.instructions.size() <= 1000 &&
+        (!('cameraPositionTip' in data) || (data.cameraPositionTip is string && data.cameraPositionTip.size() <= 300)) &&
+        (!('demoVideoUrl' in data) || (data.demoVideoUrl is string && data.demoVideoUrl.size() <= 500)) &&
+        (!('targetMuscles' in data) || (data.targetMuscles is string && data.targetMuscles.size() <= 200)) &&
+        data.xpPerRep is int && data.xpPerRep >= 0 && data.xpPerRep <= 100 &&
+        data.baseXp is int && data.baseXp >= 0 && data.baseXp <= 500 &&
+        data.aiSupported is bool &&
+        (!data.aiSupported || data.detectorKey != 'custom_manual') &&
+        data.timeBased is bool &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkoutSession(data) {
+      return data.userId == request.auth.uid &&
+        data.exerciseId is string && data.exerciseId.size() >= 1 && data.exerciseId.size() <= 80 &&
+        data.exerciseName is string && data.exerciseName.size() >= 2 && data.exerciseName.size() <= 60 &&
+        data.reps is int && data.reps >= 0 && data.reps <= 2000 &&
+        data.rejectedReps is int && data.rejectedReps >= 0 && data.rejectedReps <= 2000 &&
+        data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 14400 &&
+        data.avgConfidence is number && data.avgConfidence >= 0 && data.avgConfidence <= 1 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 5000 &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 1000 &&
+        data.manuallyCorrected is bool &&
+        (!('correctionNote' in data) || (data.correctionNote is string && data.correctionNote.size() <= 300)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidExerciseRecord(data) {
+      return data.userId == request.auth.uid &&
+        data.exerciseId is string && data.exerciseId.size() >= 1 && data.exerciseId.size() <= 80 &&
+        data.exerciseName is string && data.exerciseName.size() >= 2 && data.exerciseName.size() <= 60 &&
+        data.bestReps is int && data.bestReps >= 0 && data.bestReps <= 2000 &&
+        data.bestDurationSec is int && data.bestDurationSec >= 0 && data.bestDurationSec <= 14400 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRunningSession(data) {
+      return data.userId == request.auth.uid &&
+        data.distanceMeters is number && data.distanceMeters >= 0 && data.distanceMeters <= 250000 &&
+        data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 86400 &&
+        data.avgPaceSecPerKm is number && data.avgPaceSecPerKm >= 0 && data.avgPaceSecPerKm <= 3600 &&
+        data.maxSpeedMps is number && data.maxSpeedMps >= 0 && data.maxSpeedMps <= 15 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 15000 &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 1000 &&
+        data.routeEncoded is string && data.routeEncoded.size() <= 100000 &&
+        data.pointCount is int && data.pointCount >= 0 && data.pointCount <= 50000 &&
+        data.filteredJumps is int && data.filteredJumps >= 0 && data.filteredJumps <= 50000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAchievement(data) {
+      return data.userId == request.auth.uid &&
+        data.badgeKey is string && data.badgeKey.size() >= 2 && data.badgeKey.size() <= 60 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+        data.description is string && data.description.size() <= 200 &&
+        data.xpBonus is int && data.xpBonus >= 0 && data.xpBonus <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLeaderboardEntry(data, uid) {
+      return data.userId == uid &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        isValidLevel(data.level) &&
+        data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+        data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 100000 &&
+        data.monthlyXp is int && data.monthlyXp >= 0 && data.monthlyXp <= 500000 &&
+        data.dailyXp is int && data.dailyXp >= 0 && data.dailyXp <= 20000 &&
+        data.totalRunDistanceM is number && data.totalRunDistanceM >= 0 && data.totalRunDistanceM <= 100000000 &&
+        data.totalWorkouts is int && data.totalWorkouts >= 0 && data.totalWorkouts <= 100000 &&
+        data.publicProfile is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChallenge(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.type in ['daily', 'weekly'] &&
+        data.metric in ['reps', 'distance_m', 'workouts', 'streak'] &&
+        data.targetValue is int && data.targetValue >= 1 && data.targetValue <= 100000 &&
+        data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 1000 &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 500 &&
+        data.category in ['workout', 'achievement', 'ranking', 'challenge', 'announcement', 'reward', 'reminder'] &&
+        data.read is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMusicTrack(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 80 &&
+        data.playlist is string && data.playlist.size() >= 1 && data.playlist.size() <= 60 &&
+        data.bpm is int && data.bpm >= 40 && data.bpm <= 220 &&
+        data.durationSec is int && data.durationSec >= 10 && data.durationSec <= 7200 &&
+        (!('streamUrl' in data) || (data.streamUrl is string && data.streamUrl.size() <= 600)) &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidProgressPhoto(data) {
+      return data.userId == request.auth.uid &&
+        data.localUri is string && data.localUri.size() >= 1 && data.localUri.size() <= 600 &&
+        data.monthKey is string && data.monthKey.size() == 7 &&
+        data.dateLabel is string && data.dateLabel.size() >= 2 && data.dateLabel.size() <= 40 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAppSettings(data) {
+      return data.motivationalQuote is string && data.motivationalQuote.size() <= 300 &&
+        (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 400)) &&
+        data.maintenanceMode is bool &&
+        data.xpMultiplier is number && data.xpMultiplier >= 0.5 && data.xpMultiplier <= 5.0 &&
+        data.dailyBonusXp is int && data.dailyBonusXp >= 0 && data.dailyBonusXp <= 500 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 4. Collection rules
+
+    match /admin_roles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false; // Server-side provisioning only
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'username', 'level', 'totalXp', 'streakDays', 'publicProfile', 'promoNotifsEnabled', 'suspended', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'username', 'email', 'photoUrl', 'level', 'totalXp', 'streakDays', 'longestStreak', 'weeklyWorkouts', 'totalWorkouts', 'totalRuns', 'totalRunDistanceM', 'publicProfile', 'promoNotifsEnabled', 'alarmEnabled', 'suspended', 'lastWorkoutAt', 'createdAt', 'updatedAt']) &&
+        incoming().totalXp == 0 &&
+        incoming().suspended == false &&
+        incoming().level == 'Rookie' &&
+        isValidUserProfile(incoming(), userId);
+      allow update: if isValidId(userId) && isValidUserProfile(incoming(), userId) && (
+        (
+          isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['suspended', 'updatedAt', 'promoNotifsEnabled', 'publicProfile'])
+        ) ||
+        (
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().suspended == existing().suspended &&
+          incoming().totalXp >= existing().totalXp &&
+          incoming().totalXp - existing().totalXp <= 1000 &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'photoUrl', 'publicProfile', 'promoNotifsEnabled', 'alarmEnabled',
+            'level', 'totalXp', 'streakDays', 'longestStreak', 'weeklyWorkouts',
+            'totalWorkouts', 'totalRuns', 'totalRunDistanceM', 'lastWorkoutAt', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /exercises/{exerciseId} {
+      allow get: if isValidId(exerciseId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(exerciseId) && isAdmin() &&
+        incoming().keys().hasAll(['name', 'category', 'difficulty', 'detectorKey', 'instructions', 'xpPerRep', 'baseXp', 'aiSupported', 'timeBased', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'category', 'difficulty', 'detectorKey', 'instructions', 'cameraPositionTip', 'demoVideoUrl', 'targetMuscles', 'xpPerRep', 'baseXp', 'aiSupported', 'timeBased', 'active', 'createdAt', 'updatedAt']) &&
+        isValidExercise(incoming());
+      allow update: if isValidId(exerciseId) && isAdmin() &&
+        isValidExercise(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'difficulty', 'detectorKey', 'instructions', 'cameraPositionTip',
+          'demoVideoUrl', 'targetMuscles', 'xpPerRep', 'baseXp', 'aiSupported', 'timeBased', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(exerciseId) && isAdmin();
+    }
+
+    match /workout_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(sessionId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'exerciseId', 'exerciseName', 'reps', 'rejectedReps', 'durationSec', 'avgConfidence', 'calories', 'xpEarned', 'manuallyCorrected', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'exerciseId', 'exerciseName', 'reps', 'rejectedReps', 'durationSec', 'avgConfidence', 'calories', 'xpEarned', 'manuallyCorrected', 'correctionNote', 'createdAt']) &&
+        isValidWorkoutSession(incoming());
+      allow update: if false; // Immutable audit log
+      allow delete: if isValidId(sessionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /exercise_records/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(recordId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'exerciseId', 'exerciseName', 'bestReps', 'bestDurationSec', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'exerciseId', 'exerciseName', 'bestReps', 'bestDurationSec', 'updatedAt']) &&
+        isValidExerciseRecord(incoming());
+      allow update: if isValidId(recordId) && isSignedIn() &&
+        isValidExerciseRecord(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().exerciseId == existing().exerciseId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bestReps', 'bestDurationSec', 'exerciseName', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /running_sessions/{runId} {
+      allow get: if isValidId(runId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(runId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'distanceMeters', 'durationSec', 'avgPaceSecPerKm', 'maxSpeedMps', 'calories', 'xpEarned', 'routeEncoded', 'pointCount', 'filteredJumps', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'distanceMeters', 'durationSec', 'avgPaceSecPerKm', 'maxSpeedMps', 'calories', 'xpEarned', 'routeEncoded', 'pointCount', 'filteredJumps', 'createdAt']) &&
+        isValidRunningSession(incoming());
+      allow update: if false; // Immutable GPS record
+      allow delete: if isValidId(runId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /achievements/{achievementId} {
+      allow get: if isValidId(achievementId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(achievementId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'badgeKey', 'title', 'description', 'xpBonus', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'badgeKey', 'title', 'description', 'xpBonus', 'createdAt']) &&
+        isValidAchievement(incoming());
+      allow update: if false;
+      allow delete: if isValidId(achievementId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (existing().publicProfile == true || isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.publicProfile == true || resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'username', 'level', 'totalXp', 'weeklyXp', 'monthlyXp', 'dailyXp', 'totalRunDistanceM', 'totalWorkouts', 'publicProfile', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'username', 'photoUrl', 'level', 'totalXp', 'weeklyXp', 'monthlyXp', 'dailyXp', 'totalRunDistanceM', 'totalWorkouts', 'publicProfile', 'updatedAt']) &&
+        incoming().totalXp <= 1000 &&
+        isValidLeaderboardEntry(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidLeaderboardEntry(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().totalXp >= existing().totalXp &&
+        incoming().totalXp - existing().totalXp <= 1000 &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'username', 'photoUrl', 'level', 'totalXp', 'weeklyXp', 'monthlyXp',
+          'dailyXp', 'totalRunDistanceM', 'totalWorkouts', 'publicProfile', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /challenges/{challengeId} {
+      allow get: if isValidId(challengeId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(challengeId) && isAdmin() &&
+        incoming().keys().hasAll(['title', 'description', 'type', 'metric', 'targetValue', 'xpReward', 'active', 'createdAt']) &&
+        incoming().keys().hasOnly(['title', 'description', 'type', 'metric', 'targetValue', 'xpReward', 'active', 'createdAt']) &&
+        isValidChallenge(incoming());
+      allow update: if isValidId(challengeId) && isAdmin() &&
+        isValidChallenge(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'type', 'metric', 'targetValue', 'xpReward', 'active']);
+      allow delete: if isValidId(challengeId) && isAdmin();
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (existing().recipientUid == request.auth.uid || existing().recipientUid == 'all' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.recipientUid == request.auth.uid || resource.data.recipientUid == 'all' || isAdmin());
+      allow create: if isValidId(notifId) && isSignedIn() &&
+        incoming().keys().hasAll(['recipientUid', 'title', 'body', 'category', 'read', 'createdAt']) &&
+        incoming().keys().hasOnly(['recipientUid', 'title', 'body', 'category', 'read', 'createdAt']) &&
+        isValidNotification(incoming()) && (
+          isAdmin() ||
+          (incoming().recipientUid == request.auth.uid && incoming().category in ['achievement', 'reminder', 'workout'])
+        );
+      allow update: if isValidId(notifId) && isSignedIn() &&
+        isValidNotification(incoming()) &&
+        existing().recipientUid == request.auth.uid &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().title == existing().title &&
+        incoming().body == existing().body &&
+        incoming().category == existing().category &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notifId) && (isAdmin() || (isSignedIn() && existing().recipientUid == request.auth.uid));
+    }
+
+    match /music/{trackId} {
+      allow get: if isValidId(trackId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(trackId) && isAdmin() &&
+        incoming().keys().hasAll(['title', 'artist', 'playlist', 'bpm', 'durationSec', 'active', 'createdAt']) &&
+        incoming().keys().hasOnly(['title', 'artist', 'playlist', 'bpm', 'durationSec', 'streamUrl', 'active', 'createdAt']) &&
+        isValidMusicTrack(incoming());
+      allow update: if isValidId(trackId) && isAdmin() &&
+        isValidMusicTrack(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'playlist', 'bpm', 'durationSec', 'streamUrl', 'active']);
+      allow delete: if isValidId(trackId) && isAdmin();
+    }
+
+    match /progress_photos/{photoId} {
+      allow get: if isValidId(photoId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(photoId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'localUri', 'monthKey', 'dateLabel', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'localUri', 'monthKey', 'dateLabel', 'note', 'createdAt']) &&
+        isValidProgressPhoto(incoming());
+      allow update: if isValidId(photoId) && isSignedIn() &&
+        isValidProgressPhoto(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['note']);
+      allow delete: if isValidId(photoId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if false;
+      allow create, update: if isValidId(settingId) && isAdmin() &&
+        incoming().keys().hasAll(['motivationalQuote', 'maintenanceMode', 'xpMultiplier', 'dailyBonusXp', 'updatedAt']) &&
+        incoming().keys().hasOnly(['motivationalQuote', 'announcement', 'maintenanceMode', 'xpMultiplier', 'dailyBonusXp', 'updatedAt']) &&
+        isValidAppSettings(incoming());
+      allow delete: if false;
+    }
+  }
+}
